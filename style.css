@@ -1,0 +1,1049 @@
+/* Lompakko — simuloitu maksulompakko. Tyylit. */
+
+:root {
+  --bg: #000000;
+  --surface: #121212;
+  --surface-raised: #1c1c1e;
+  --border: #2c2c2e;
+  --text: #f5f5f7;
+  --text-dim: #8e8e93;
+  --text-faint: #9a9aa0;
+  --accent: #ffffff;
+  --success: #30d158;
+  --danger: #ff453a;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; }
+html {
+  height: 100%;
+  overflow: hidden;
+  scroll-padding-top: env(safe-area-inset-top, 0px);
+}
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+#app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  /* Piilossa oleva alapaneeli jää ruudun alapuolelle. Rajataan se pois,
+     jottei sivu ala vieriä; overflow: clip estää myös ohjelmallisen
+     vierityksen (esim. kun kenttään kohdistetaan alapaneelissa). */
+  overflow: hidden;
+  overflow: clip;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+/* ---------- top bar ---------- */
+.topbar {
+  padding: 18px 20px 8px;
+  padding-top: calc(18px + env(safe-area-inset-top, 0px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.topbar h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #3a3a3c, #1c1c1e);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+/* ---------- screens ---------- */
+.screens {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  overflow: clip;
+}
+.screen {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 4px 20px 7rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  -webkit-overflow-scrolling: touch;
+}
+.screen::-webkit-scrollbar { display: none; }
+.screen.active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+/* ---------- card stack ---------- */
+.card-stack {
+  position: relative;
+  height: 12.5rem;
+  margin: 10px 0 22px;
+  transition: height 0.35s cubic-bezier(.25,1,.4,1);
+}
+.paycard {
+  position: absolute;
+  width: 100%;
+  /* Korkeus rem-yksiköissä, jotta kortin teksti mahtuu myös isolla
+     tekstikoolla. JS laskee pinon sijainnit samasta arvosta. */
+  height: 11.875rem;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.35s cubic-bezier(.25,1,.4,1), box-shadow 0.35s ease;
+  box-shadow: 0 14px 30px -12px rgba(0,0,0,0.7);
+  -webkit-user-select: none;
+  user-select: none;
+  /* Gradientin vaalea pää heikentäisi kontrastia: varjo pitää tekstin
+     luettavana molemmissa päissä. */
+  text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+}
+.paycard[style*="#e8e8ed"], .paycard[style*="#b0b0b8"] { text-shadow: none; }
+/* Korttien sijainti pinossa lasketaan JS:ssä (inline-tyylit), koska
+   kortteja voi olla vaihteleva määrä. */
+.paycard.hidden-card { opacity: 0; pointer-events: none; }
+.paycard.is-frozen { filter: saturate(0.25) brightness(0.75); }
+
+.card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.card-issuer { font-size: 0.9375rem; font-weight: 600; letter-spacing: -0.01em; }
+.card-chip {
+  width: 34px; height: 24px; border-radius: 5px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.35), rgba(255,255,255,0.08));
+}
+.paycard.card-1 .card-chip { background: linear-gradient(135deg, rgba(0,0,0,0.25), rgba(0,0,0,0.08)); }
+.card-number { font-size: 0.9375rem; letter-spacing: 0.06em; opacity: 1; font-variant-numeric: tabular-nums; }
+.card-bottom { display: flex; justify-content: space-between; align-items: flex-end; }
+.card-holder { font-size: 0.75rem; opacity: 0.92; text-transform: uppercase; letter-spacing: 0.04em; }
+.card-network { font-size: 0.8125rem; font-weight: 700; opacity: 1; }
+
+/* ---------- balance ---------- */
+.balance-block { text-align: center; margin: 26px 0 30px; }
+.balance-label { font-size: 0.8125rem; color: var(--text-dim); margin-bottom: 6px; }
+.balance-amount { font-size: 2.625rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+
+/* ---------- pay button ---------- */
+.pay-btn {
+  width: 100%;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--text);
+  color: #000;
+  border: none;
+  font-size: 1.062rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.pay-btn:active { transform: scale(0.97); opacity: 0.85; }
+
+.section-label {
+  font-size: 0.8125rem;
+  color: var(--text-dim);
+  margin: 26px 0 10px;
+  font-weight: 500;
+}
+
+/* ---------- transactions ---------- */
+.tx-list { display: flex; flex-direction: column; gap: 1px; border-radius: 14px; overflow: hidden; background: var(--border); }
+.tx-row {
+  background: var(--surface);
+  padding: 13px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tx-icon {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--surface-raised);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+.tx-info { flex: 1; min-width: 0; }
+.tx-name { font-size: 0.9375rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx-meta { font-size: 0.7812rem; color: var(--text-dim); margin-top: 1px; }
+.tx-amount { font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+
+.empty-state { text-align: center; padding: 60px 20px; color: var(--text-dim); }
+.empty-state .emoji { font-size: 2.25rem; margin-bottom: 10px; }
+.empty-state p { font-size: 0.875rem; margin: 0; }
+
+/* ---------- history screen ---------- */
+.history-header { padding: 8px 0 4px; }
+.history-header h2 { font-size: 1.875rem; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 2px; }
+.history-sub { font-size: 0.875rem; color: var(--text-dim); margin-bottom: 18px; }
+.day-group { margin-bottom: 4px; }
+.day-label { font-size: 0.7812rem; color: var(--text-faint); margin: 18px 2px 8px; text-transform: uppercase; letter-spacing: 0.03em; }
+
+/* ---------- scan screen ---------- */
+.scan-wrap {
+  padding-top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.scan-wrap h2 { font-size: 1.5rem; font-weight: 700; margin: 6px 0 4px; letter-spacing: -0.02em; }
+.scan-sub { font-size: 0.875rem; color: var(--text-dim); margin-bottom: 22px; text-align: center; }
+.viewfinder {
+  width: 100%;
+  max-width: 300px;
+  aspect-ratio: 1;
+  border-radius: 24px;
+  background: radial-gradient(circle at 50% 40%, #1a1a1c 0%, #050505 100%);
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.vf-corner {
+  position: absolute;
+  width: 28px; height: 28px;
+  border: 3px solid var(--text);
+}
+.vf-corner.tl { top: 16px; left: 16px; border-right: none; border-bottom: none; border-top-left-radius: 8px; }
+.vf-corner.tr { top: 16px; right: 16px; border-left: none; border-bottom: none; border-top-right-radius: 8px; }
+.vf-corner.bl { bottom: 16px; left: 16px; border-right: none; border-top: none; border-bottom-left-radius: 8px; }
+.vf-corner.br { bottom: 16px; right: 16px; border-left: none; border-top: none; border-bottom-right-radius: 8px; }
+.scan-line {
+  position: absolute;
+  left: 16px; right: 16px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #fff, transparent);
+  top: 16px;
+  animation: scanmove 2.2s ease-in-out infinite;
+  box-shadow: 0 0 12px 2px rgba(255,255,255,0.5);
+}
+@keyframes scanmove {
+  0%, 100% { top: 16px; }
+  50% { top: calc(100% - 18px); }
+}
+.fake-qr {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.55;
+}
+.scan-hint { font-size: 0.8125rem; color: var(--text-faint); margin-top: 18px; text-align: center; }
+.scan-btn {
+  margin-top: 26px;
+  padding: 13px 26px;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.scan-btn:active { opacity: 0.8; }
+
+/* ---------- bottom nav ---------- */
+.navbar {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  display: flex;
+  padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: rgba(10,10,10,0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  gap: 4px;
+  /* Isolla tekstikoolla nimikkeet eivät mahdu rinnakkain: palkki vierii
+     vaakasuunnassa sen sijaan että teksti leikkautuisi. */
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.navbar::-webkit-scrollbar { display: none; }
+.navbtn {
+  flex: 1 0 auto;
+  min-width: 19%;
+  background: none;
+  border: none;
+  color: var(--text-faint);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 0 4px;
+  min-height: 48px;
+  justify-content: center;
+  cursor: pointer;
+  font-family: var(--font);
+}
+.navbtn .icon { width: 23px; height: 23px; display: block; }
+.navbtn .label { font-size: 0.6562rem; font-weight: 500; white-space: nowrap; }
+.navbtn.active { color: var(--text); }
+
+/* ---------- NFC tap overlay ---------- */
+.tap-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.94);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.tap-overlay.show { opacity: 1; pointer-events: auto; }
+.nfc-ring-wrap {
+  position: relative;
+  width: 160px; height: 160px;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 26px;
+}
+.nfc-ring {
+  position: absolute;
+  border: 2px solid var(--text);
+  border-radius: 50%;
+  opacity: 0;
+}
+.tap-overlay.pulsing .nfc-ring {
+  animation: nfcpulse 1.6s ease-out infinite;
+}
+.nfc-ring:nth-child(1) { width: 60px; height: 60px; animation-delay: 0s !important; }
+.nfc-ring:nth-child(2) { width: 60px; height: 60px; animation-delay: 0.4s !important; }
+.nfc-ring:nth-child(3) { width: 60px; height: 60px; animation-delay: 0.8s !important; }
+@keyframes nfcpulse {
+  0% { width: 60px; height: 60px; opacity: 0.8; }
+  100% { width: 170px; height: 170px; opacity: 0; }
+}
+.nfc-center {
+  width: 60px; height: 60px;
+  border-radius: 50%;
+  background: var(--text);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.625rem;
+  z-index: 2;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.tap-overlay.success .nfc-center { background: var(--success); transform: scale(1.1); }
+.tap-overlay.success .nfc-center span { color: #000; }
+.tap-status { font-size: 1.062rem; font-weight: 600; margin-bottom: 4px; }
+.tap-amount { font-size: 2.125rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 30px; font-variant-numeric: tabular-nums; }
+
+
+.disclaimer {
+  text-align: center;
+  font-size: 0.6875rem;
+  color: var(--text-faint);
+  padding: 4px 30px 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-line, .nfc-ring { animation: none !important; }
+}
+
+/* ---------- korttitiedot kortin pinnalla ---------- */
+.card-type {
+  font-size: 0.6875rem;
+  opacity: 0.9;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+.card-expiry { font-size: 0.6875rem; opacity: 0.85; margin-top: 3px; letter-spacing: 0.04em; }
+.card-flag {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0,0,0,0.45);
+  color: #fff;
+}
+
+/* ---------- korttilista ---------- */
+.card-row {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text);
+  font-family: var(--font);
+}
+.card-row:active { opacity: 0.8; }
+.card-swatch {
+  width: 42px;
+  height: 28px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,0.12);
+}
+.card-row-info { flex: 1; min-width: 0; }
+.card-row-title { font-size: 0.9375rem; font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.card-row-meta { font-size: 0.7812rem; color: var(--text-dim); margin-top: 2px; }
+.card-row-amount { font-size: 0.9375rem; font-weight: 600; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+
+.badge {
+  font-size: 0.6562rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-dim);
+  border: 1px solid var(--border);
+}
+.badge.default { background: rgba(255,255,255,0.92); color: #000; border-color: transparent; }
+.badge.frozen { background: rgba(10,132,255,0.18); color: #64b5ff; border-color: rgba(10,132,255,0.3); }
+
+/* ---------- painikkeet ---------- */
+.ghost-btn {
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  color: var(--text-dim);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-family: var(--font);
+  cursor: pointer;
+  margin-top: 4px;
+}
+.ghost-btn:active { opacity: 0.75; }
+
+.solid-btn {
+  width: 100%;
+  padding: 15px;
+  border-radius: 14px;
+  background: var(--text);
+  color: #000;
+  border: none;
+  font-size: 1rem;
+  font-weight: 600;
+  font-family: var(--font);
+  cursor: pointer;
+}
+.solid-btn:active { transform: scale(0.98); }
+.danger-btn {
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(255,69,58,0.12);
+  border: 1px solid rgba(255,69,58,0.3);
+  color: var(--danger);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-family: var(--font);
+  cursor: pointer;
+}
+
+/* ---------- alapaneeli (sheet) ---------- */
+.sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+  z-index: 60;
+}
+.sheet-backdrop.show { opacity: 1; pointer-events: auto; }
+.sheet {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  max-height: 88%;
+  background: var(--surface);
+  border-top-left-radius: 20px;
+  border-top-right-radius: 20px;
+  border-top: 1px solid var(--border);
+  transform: translateY(102%);
+  transition: transform 0.3s cubic-bezier(.25,1,.4,1);
+  z-index: 61;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.sheet.show { transform: translateY(0); }
+.sheet-grip {
+  width: 38px; height: 4px; border-radius: 2px;
+  background: var(--border);
+  margin: 10px auto 2px;
+  flex-shrink: 0;
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 18px 10px;
+  flex-shrink: 0;
+}
+.sheet-head h3 { font-size: 1.188rem; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+.sheet-close {
+  background: var(--surface-raised);
+  border: none;
+  color: var(--text-dim);
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  font-family: var(--font);
+}
+.sheet-body {
+  padding: 0 18px 22px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.sheet-body::-webkit-scrollbar { display: none; }
+
+/* ---------- lomakkeet ---------- */
+.field { margin-bottom: 16px; }
+.field label {
+  display: block;
+  font-size: 0.8125rem;
+  color: var(--text-dim);
+  margin-bottom: 7px;
+  font-weight: 500;
+}
+.field input[type="text"],
+.field input[type="number"],
+.field select {
+  width: 100%;
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 1rem;
+  font-family: var(--font);
+  appearance: none;
+  -webkit-appearance: none;
+}
+.field input:focus, .field select:focus { outline: 1px solid var(--text-dim); }
+.field select {
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-dim) 50%),
+                    linear-gradient(135deg, var(--text-dim) 50%, transparent 50%);
+  background-position: calc(100% - 18px) 21px, calc(100% - 13px) 21px;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+.field-hint { font-size: 0.75rem; color: var(--text-faint); margin-top: 6px; }
+
+.swatch-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.swatch-btn {
+  width: 44px; height: 32px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.swatch-btn.selected { border-color: var(--text); }
+
+/* ---------- ilmoitus (toast) ---------- */
+.toast {
+  position: absolute;
+  left: 20px; right: 20px;
+  bottom: 92px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.875rem;
+  text-align: center;
+  z-index: 70;
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast.error { background: rgba(255,69,58,0.16); border-color: rgba(255,69,58,0.35); color: #ff938c; }
+.toast.ok { background: rgba(48,209,88,0.16); border-color: rgba(48,209,88,0.35); color: #8ce8a5; }
+
+/* ---------- asetukset ---------- */
+.settings-group {
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.settings-row {
+  background: var(--surface);
+  padding: 13px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.settings-row.column { flex-direction: column; align-items: stretch; gap: 10px; }
+.settings-label { font-size: 0.9375rem; display: flex; flex-direction: column; gap: 2px; }
+.settings-sub { font-size: 0.7812rem; color: var(--text-dim); font-weight: 400; }
+
+.inline-input, .inline-select {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 0.9375rem;
+  font-family: var(--font);
+  max-width: 62%;
+  text-align: right;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.inline-select { text-align: left; }
+
+.toggle {
+  width: 50px; height: 30px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.2s ease;
+}
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.toggle.on { background: var(--success); border-color: var(--success); }
+.toggle.on::after { transform: translateX(20px); background: #fff; }
+
+.segmented {
+  display: flex;
+  gap: 4px;
+  background: var(--surface-raised);
+  border-radius: 11px;
+  padding: 4px;
+}
+.segmented button {
+  flex: 1;
+  padding: 9px 4px;
+  border-radius: 8px;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font-size: 0.8125rem;
+  font-family: var(--font);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.segmented button.active { background: var(--text); color: #000; font-weight: 600; }
+
+.avatar-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.avatar-btn {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: var(--surface-raised);
+  font-size: 1.125rem;
+  cursor: pointer;
+  line-height: 1;
+}
+.avatar-btn.selected { border-color: var(--text); }
+
+button.avatar { cursor: pointer; font-size: 1.062rem; padding: 0; }
+
+/* ---------- maksutavan valinta ---------- */
+.method-row {
+  width: 100%;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  color: var(--text);
+  font-family: var(--font);
+  text-align: left;
+}
+.method-row.blocked { opacity: 0.55; }
+.method-row .card-row-info { flex: 1; min-width: 0; }
+
+/* ---------- virhetila maksussa ---------- */
+.tap-overlay.error .nfc-center { background: var(--danger); }
+.tap-overlay.error .nfc-center span { color: #fff; }
+.tap-note {
+  font-size: 0.8438rem;
+  color: var(--text-dim);
+  margin: 0 0 8px;
+  text-align: center;
+  padding: 0 32px;
+  min-height: 19px;
+}
+.tap-code {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+  letter-spacing: 0.04em;
+  margin-bottom: 8px;
+}
+.tap-actions {
+  margin-top: 18px;
+  width: 100%;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 20px;
+}
+.tap-overlay[hidden] { display: none; }
+.tap-overlay.waiting .nfc-center { background: var(--text); }
+.tap-overlay.error .nfc-center span,
+.tap-overlay.success .nfc-center span { color: #fff; }
+.tap-overlay.success .nfc-center span { color: #000; }
+.tap-amount { margin-bottom: 14px !important; }
+
+/* ---------- historian suodatus ---------- */
+.chip-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  scrollbar-width: none;
+}
+.chip-row::-webkit-scrollbar { display: none; }
+.chip {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 0.8438rem;
+  font-family: var(--font);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.chip.active { background: var(--text); color: #000; border-color: transparent; font-weight: 600; }
+.chip .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+/* ---------- katevaraukset ja tapahtumien tilat ---------- */
+.balance-note {
+  font-size: 0.7812rem;
+  color: var(--text-dim);
+  margin-top: 6px;
+}
+
+/* Tapahtumarivi on painike, koska siitä avataan kuitti. */
+button.tx-row {
+  width: 100%;
+  border: none;
+  font-family: var(--font);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+button.tx-row:active { background: var(--surface-raised); }
+.tx-row.static { cursor: default; }
+.tx-info { display: flex; flex-direction: column; }
+.tx-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.tx-tag {
+  font-size: 0.6562rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.tx-tag.pending { background: rgba(255,214,10,0.16); border-color: rgba(255,214,10,0.34); color: #ffd60a; }
+.tx-tag.declined { background: rgba(255,69,58,0.16); border-color: rgba(255,69,58,0.34); color: #ff938c; }
+.tx-tag.disputed { background: rgba(191,90,242,0.16); border-color: rgba(191,90,242,0.34); color: #d9a1ff; }
+
+.tx-amount.struck { text-decoration: line-through; color: var(--text-dim); }
+
+/* ---------- tunnistautuminen ---------- */
+.auth-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0,0,0,0.97);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+.auth-screen.show { opacity: 1; }
+/* Luokan display: flex kumoaisi selaimen [hidden]-säännön, joten piilotus
+   on kirjoitettava auki. */
+.auth-screen[hidden] { display: none; }
+.auth-inner {
+  width: 100%;
+  max-width: 320px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.auth-icon {
+  font-size: 2.625rem;
+  line-height: 1;
+  margin-bottom: 4px;
+  transition: transform 0.3s ease;
+}
+.auth-screen.verifying .auth-icon { animation: authpulse 0.9s ease-in-out infinite; }
+@keyframes authpulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.12); opacity: 0.6; }
+}
+.auth-inner h2 { font-size: 1.312rem; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+.auth-sub { font-size: 0.875rem; color: var(--text-dim); margin: 0 0 8px; }
+.auth-error {
+  font-size: 0.8438rem;
+  color: #ff938c;
+  background: rgba(255,69,58,0.12);
+  border: 1px solid rgba(255,69,58,0.3);
+  border-radius: 10px;
+  padding: 9px 12px;
+  margin: 0 0 4px;
+}
+.auth-hint {
+  font-size: 0.7188rem;
+  color: var(--text-faint);
+  margin: 14px 0 0;
+  line-height: 1.5;
+}
+.text-btn {
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 0.9375rem;
+  font-family: var(--font);
+  padding: 12px;
+  cursor: pointer;
+  border-radius: 10px;
+}
+.text-btn:active { opacity: 0.7; }
+
+/* ---------- PIN-näppäimistö ---------- */
+.pin-area { margin-bottom: 8px; }
+.pin-area.shake { animation: pinshake 0.4s ease; }
+@keyframes pinshake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-9px); }
+  40% { transform: translateX(9px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+.pin-dots {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 6px 0 22px;
+}
+.pin-dot {
+  width: 13px; height: 13px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-dim);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.pin-dot.filled { background: var(--text); border-color: var(--text); }
+.pin-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.pin-key {
+  height: 62px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 1.438rem;
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.pin-key:active { background: var(--border); }
+.pin-key.placeholder { background: none; border: none; cursor: default; }
+
+.ghost-btn.inline { width: auto; padding: 10px 16px; font-size: 0.875rem; margin-top: 0; }
+
+/* ---------- kuitti ---------- */
+.receipt-head {
+  text-align: center;
+  padding: 4px 0 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.receipt-icon {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.625rem;
+  margin-bottom: 4px;
+}
+.receipt-merchant { font-size: 1.062rem; font-weight: 600; }
+.receipt-amount {
+  font-size: 2.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.receipt-amount.struck { text-decoration: line-through; color: var(--text-dim); }
+.receipt-status { font-size: 0.8125rem; color: var(--text-dim); }
+
+.receipt-list {
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-bottom: 14px;
+}
+.receipt-row {
+  background: var(--surface-raised);
+  padding: 11px 14px;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 0.875rem;
+}
+.receipt-row span:first-child { color: var(--text-dim); flex-shrink: 0; }
+.receipt-row span:last-child { text-align: right; word-break: break-word; }
+
+.receipt-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+
+/* ---------- haku ja arkisto ---------- */
+.search-row { margin: 2px 0 12px; }
+.search-input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-family: var(--font);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.search-input::placeholder { color: var(--text-faint); }
+
+.list-group-label {
+  font-size: 0.7812rem;
+  color: var(--text-dim);
+  margin: 16px 2px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.link-btn {
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-family: var(--font);
+  cursor: pointer;
+  padding: 10px 4px;
+  text-decoration: underline;
+}
+.card-row.archived { opacity: 0.6; }
+.stack-more {
+  position: absolute;
+  right: 12px;
+  bottom: -18px;
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+
+/* ---------- näppäimistöfokus ---------- */
+:focus-visible {
+  outline: 3px solid #7ab8ff;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.navbtn:focus-visible { outline-offset: -3px; }
+
+/* ---------- liikkeen vähentäminen ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ---------- yksityisyys taustalla ---------- */
+/* Sovellusvalitsimen esikatselukuvaan ei saa jäädä saldoja näkyviin. */
+#app.privacy-blur .screens,
+#app.privacy-blur .topbar {
+  filter: blur(18px);
+  transition: filter 0.1s ease;
+}
