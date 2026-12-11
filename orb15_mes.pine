@@ -1,0 +1,210 @@
+//@version=6
+// =====================================================================
+//  ORB 15 MES – Opening Range Breakout -strategia MES-futuureille
+//  Chart: CME_MINI:MES1!, 5 minuutin aikaväli
+//  Opening range = 09:30–09:45 New Yorkin aikaa (kesäaika huomioitu)
+// =====================================================================
+strategy("ORB 15 MES", shorttitle = "ORB15", overlay = true,
+     initial_capital          = 100000,
+     default_qty_type         = strategy.fixed,
+     default_qty_value        = 1,
+     commission_type          = strategy.commission.cash_per_contract,
+     commission_value         = 0.62,
+     slippage                 = 1,
+     process_orders_on_close  = false,
+     pyramiding               = 0,
+     calc_on_every_tick       = false,
+     max_lines_count          = 500)
+
+// ---------------------------------------------------------------------
+//  INPUTIT
+// ---------------------------------------------------------------------
+const string GR_RANGE = "Range"
+const string GR_RISK  = "Riski"
+const string GR_DAY   = "Päiväsäännöt"
+const string GR_FILT  = "Suodatin"
+const string GR_VIS   = "Visuaalit"
+
+// Range
+string tzIn      = input.string("America/New_York", "Aikavyöhyke", group = GR_RANGE, tooltip = "Pidä America/New_York, niin kesäaika menee oikein.")
+string rangeSess = input.session("0930-0945", "Opening range -aika", group = GR_RANGE)
+string entrySess = input.session("0945-1130", "Uusien entryjen ikkuna", group = GR_RANGE, tooltip = "Signaalikynttilän avausaika pitää olla tämän ikkunan sisällä.")
+
+// Riski
+int   qtyIn      = input.int(1, "Sopimusten määrä", minval = 1, group = GR_RISK)
+float maxStopPts = input.float(8.0, "Max stop (pisteitä)", minval = 0.25, step = 0.25, group = GR_RISK)
+float rMult      = input.float(2.0, "Target (R-kerroin)", minval = 0.1, step = 0.1, group = GR_RISK)
+int   eodHour    = input.int(15, "Sulje kaikki klo (tunti)", minval = 0, maxval = 23, group = GR_RISK, inline = "eod")
+int   eodMin     = input.int(55, "min", minval = 0, maxval = 59, group = GR_RISK, inline = "eod")
+
+// Päiväsäännöt
+int   maxTrades  = input.int(2, "Max treidejä päivässä", minval = 1, group = GR_DAY)
+float maxDayLoss = input.float(80.0, "Päivän max tappio ($)", minval = 0, step = 5, group = GR_DAY)
+
+// Suodatin
+bool useEma = input.bool(false, "Treidaa vain EMA:n suuntaan", group = GR_FILT)
+int  emaLen = input.int(50, "EMA-pituus", minval = 1, group = GR_FILT)
+
+// Visuaalit
+bool  showRange  = input.bool(true, "Näytä opening range -viivat", group = GR_VIS)
+bool  showBg     = input.bool(true, "Väritä opening range -aika", group = GR_VIS)
+bool  showLevels = input.bool(true, "Näytä entry / stop / target", group = GR_VIS)
+bool  showTable  = input.bool(true, "Näytä tulostaulukko", group = GR_VIS)
+bool  showEma    = input.bool(false, "Näytä EMA", group = GR_VIS)
+color colHigh    = input.color(color.teal, "Range high", group = GR_VIS, inline = "rc")
+color colLow     = input.color(color.maroon, "Range low", group = GR_VIS, inline = "rc")
+
+// Varmistus: strategia on tehty intraday-chartille, max 15 min
+if not timeframe.isintraday or timeframe.in_seconds() > 900
+    runtime.error("ORB 15 MES: käytä intraday-chartia (suositus 5 min).")
+
+// ---------------------------------------------------------------------
+//  AIKALOGIIKKA (kaikki NY-ajassa)
+// ---------------------------------------------------------------------
+bool inRange    = not na(time(timeframe.period, rangeSess, tzIn))   // kynttilä on opening rangessa
+bool inEntry    = not na(time(timeframe.period, entrySess, tzIn))   // uusia entryjä sallitaan
+bool inDay      = not na(time(timeframe.period, "0930-1600", tzIn)) // range-viivojen jatkaminen
+bool rangeStart = inRange and not inRange[1]
+bool rangeEnd   = not inRange and inRange[1]
+
+// Kynttilän sulkemisaika minuutteina keskiyöstä (NY)
+int closeMins = hour(time_close, tzIn) * 60 + minute(time_close, tzIn)
+int eodMins   = eodHour * 60 + eodMin
+bool eodBar   = closeMins >= eodMins   // tämä kynttilä sulkeutuu klo 15:55 tai myöhemmin
+
+// ---------------------------------------------------------------------
+//  TILAMUUTTUJAT
+// ---------------------------------------------------------------------
+var float orHigh         = na
+var float orLow          = na
+var bool  rangeReady     = false
+var float dayStartNet    = 0.0   // strategy.netprofit päivän alussa
+var int   dayStartTrades = 0     // treidien kokonaismäärä päivän alussa
+var float slPrice        = na
+var float tpPrice        = na
+var line  hiLine         = na
+var line  loLine         = na
+
+// ---------------------------------------------------------------------
+//  OPENING RANGE – tallennetaan joka päivä uudestaan
+// ---------------------------------------------------------------------
+if rangeStart
+    // Uusi päivä alkaa: nollataan range ja päivälaskurit
+    orHigh         := high
+    orLow          := low
+    rangeReady     := false
+    dayStartNet    := strategy.netprofit
+    dayStartTrades := strategy.closedtrades + strategy.opentrades
+    if showRange
+        hiLine := line.new(bar_index, high, bar_index, high, color = colHigh, width = 2)
+        loLine := line.new(bar_index, low, bar_index, low, color = colLow, width = 2)
+else if inRange
+    orHigh := math.max(orHigh, high)
+    orLow  := math.min(orLow, low)
+
+// Range valmis ensimmäisellä kynttilällä rangen jälkeen (09:45)
+if rangeEnd and not na(orHigh) and not na(orLow)
+    rangeReady := true
+
+// Päivitetään viivat: taso rangen aikana, pituus pitkin päivää
+if showRange and not na(hiLine) and (inRange or inDay)
+    line.set_y1(hiLine, orHigh)
+    line.set_y2(hiLine, orHigh)
+    line.set_x2(hiLine, bar_index)
+    line.set_y1(loLine, orLow)
+    line.set_y2(loLine, orLow)
+    line.set_x2(loLine, bar_index)
+
+// ---------------------------------------------------------------------
+//  PÄIVÄSÄÄNNÖT
+// ---------------------------------------------------------------------
+int   tradesToday = strategy.closedtrades + strategy.opentrades - dayStartTrades
+float dayRealized = strategy.netprofit - dayStartNet
+bool  dayLossHit  = dayRealized <= -maxDayLoss
+bool  flat        = strategy.position_size == 0
+
+// ---------------------------------------------------------------------
+//  SUODATIN
+// ---------------------------------------------------------------------
+float emaVal  = ta.ema(close, emaLen)
+bool  longOk  = not useEma or close > emaVal
+bool  shortOk = not useEma or close < emaVal
+
+// ---------------------------------------------------------------------
+//  ALERT-VIESTIT (JSON botille)
+// ---------------------------------------------------------------------
+f_entryJson(string action, float sl, float tp) =>
+    '{"action":"' + action + '","symbol":"' + syminfo.ticker + '","qty":' + str.tostring(qtyIn) + ',"sl":' + str.tostring(sl, format.mintick) + ',"tp":' + str.tostring(tp, format.mintick) + '}'
+
+f_exitJson(string action, string reason) =>
+    '{"action":"' + action + '","reason":"' + reason + '","symbol":"' + syminfo.ticker + '","qty":' + str.tostring(qtyIn) + '}'
+
+// ---------------------------------------------------------------------
+//  SIGNAALIT – vain suljetut kynttilät (ei repaintingia)
+// ---------------------------------------------------------------------
+bool canTrade = barstate.isconfirmed and rangeReady and inEntry and flat and not eodBar and tradesToday < maxTrades and not dayLossHit
+
+// Breakout = kynttilä sulkeutuu rangen yli/alle (edellinen sulku oli vielä rangen sisäpuolella)
+bool longSig  = canTrade and close > orHigh and close[1] <= orHigh and longOk
+bool shortSig = canTrade and close < orLow  and close[1] >= orLow  and shortOk and not longSig
+
+// ---------------------------------------------------------------------
+//  ENTRYT JA EXITIT
+//  Entry täyttyy seuraavan kynttilän avauksessa (process_orders_on_close = false).
+//  Stop/target lasketaan signaalikynttilän sulusta, jotta alert sisältää hinnat.
+// ---------------------------------------------------------------------
+if longSig
+    float stopDist = math.min(close - orLow, maxStopPts)   // rangen low, max 8 pistettä
+    slPrice := math.round_to_mintick(close - stopDist)
+    tpPrice := math.round_to_mintick(close + stopDist * rMult)
+    strategy.entry("Long", strategy.long, qty = qtyIn, alert_message = f_entryJson("buy", slPrice, tpPrice))
+    strategy.exit("Long Exit", from_entry = "Long", stop = slPrice, limit = tpPrice,
+         comment_profit = "TP", comment_loss = "SL",
+         alert_message  = f_exitJson("exit_long", "bracket"),
+         alert_profit   = f_exitJson("exit_long", "tp"),
+         alert_loss     = f_exitJson("exit_long", "sl"))
+
+if shortSig
+    float stopDist = math.min(orHigh - close, maxStopPts)  // rangen high, max 8 pistettä
+    slPrice := math.round_to_mintick(close + stopDist)
+    tpPrice := math.round_to_mintick(close - stopDist * rMult)
+    strategy.entry("Short", strategy.short, qty = qtyIn, alert_message = f_entryJson("sell", slPrice, tpPrice))
+    strategy.exit("Short Exit", from_entry = "Short", stop = slPrice, limit = tpPrice,
+         comment_profit = "TP", comment_loss = "SL",
+         alert_message  = f_exitJson("exit_short", "bracket"),
+         alert_profit   = f_exitJson("exit_short", "tp"),
+         alert_loss     = f_exitJson("exit_short", "sl"))
+
+// Päivän loppu: suljetaan kaikki klo 15:55 (kynttilän sulkuhintaan)
+if eodBar and strategy.position_size != 0
+    strategy.close_all(comment = "EOD", alert_message = f_exitJson("close_all", "eod"), immediately = true)
+
+// ---------------------------------------------------------------------
+//  VISUALISOINTI
+// ---------------------------------------------------------------------
+bgcolor(showBg and inRange ? color.new(color.blue, 88) : na, title = "Opening range -aika")
+
+bool inPos = strategy.position_size != 0
+plot(showLevels and inPos ? strategy.position_avg_price : na, "Entry",  color.gray,  2, plot.style_linebr)
+plot(showLevels and inPos ? slPrice : na,                     "Stop",   color.red,   2, plot.style_linebr)
+plot(showLevels and inPos ? tpPrice : na,                     "Target", color.green, 2, plot.style_linebr)
+plot(showEma ? emaVal : na, "EMA", color.orange, 1)
+
+// Tulostaulukko oikeaan yläkulmaan
+var table tbl = table.new(position.top_right, 2, 5, bgcolor = color.new(color.black, 25), border_color = color.gray, border_width = 1)
+
+if showTable and barstate.islast
+    float dayPL  = dayRealized + strategy.openprofit
+    float totPL  = strategy.netprofit + strategy.openprofit
+    float winPct = strategy.closedtrades > 0 ? float(strategy.wintrades) / strategy.closedtrades * 100.0 : 0.0
+    color txt    = color.white
+    table.cell(tbl, 0, 0, "ORB 15 MES", text_color = txt, text_size = size.small)
+    table.cell(tbl, 1, 0, "",           text_color = txt, text_size = size.small)
+    table.cell(tbl, 0, 1, "Treidit tänään", text_color = txt, text_size = size.small)
+    table.cell(tbl, 1, 1, str.tostring(tradesToday) + " / " + str.tostring(maxTrades), text_color = txt, text_size = size.small)
+    table.cell(tbl, 0, 2, "Päivän P/L", text_color = txt, text_size = size.small)
+    table.cell(tbl, 1, 2, str.tostring(dayPL, "#,##0.00") + " $", text_color = dayPL >= 0 ? color.lime : color.red, text_size = size.small)
+    table.cell(tbl, 0, 3, "Kokonais-P/L", text_color = txt, text_size = size.small)
+    table.cell(tbl, 1, 3, str.tostring(totPL, "#,##0.00") + " $", text_color = totPL >= 0 ? color.lime : color.red, text_size = size.small)
+    table.cell(tbl, 0, 4, "Voitto-%", text_color = txt, text_size = size.small)
+    table.cell(tbl, 1, 4, str.tostring(winPct, "0.0") + " % (" + str.tostring(strategy.closedtrades) + ")", text_color = txt, text_size = size.small)
